@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Inversión</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Concepto: terminal de mercado sereno. Marca dorada sobre azul pizarra, cinta de cotizaciones arriba,
+   par destacado con gráfico a la izquierda, conversor a la derecha y tabla de pares debajo. */
+:root{
+  --bg:#0b1524; --surface:#111f33; --surface2:#162842; --line:#223b5c; --grid:rgba(120,160,210,.06);
+  --fg:#e8eef7; --muted:#8da2bf; --accent:#e3b54a; --accent-ink:#1a1305;
+  --up:#3ddc97; --up-soft:rgba(61,220,151,.18); --down:#ff6b6b; --down-soft:rgba(255,107,107,.18);
+  --font-display:"Space Grotesk","Segoe UI",system-ui,sans-serif;
+  --font-body:"Inter","Segoe UI",system-ui,-apple-system,sans-serif;
+  --font-num:"JetBrains Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --bg:#f2f5fa; --surface:#ffffff; --surface2:#eaf0f8; --line:#d3dde9; --grid:rgba(20,60,110,.05);
+    --fg:#0f1e33; --muted:#566b88; --accent:#9a6a12; --accent-ink:#fff8e8;
+    --up:#0b8a58; --up-soft:rgba(11,138,88,.14); --down:#c63a3a; --down-soft:rgba(198,58,58,.13);
+    color-scheme:light;
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 var(--font-body);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:44px 44px; min-height:100vh;
+}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.num{font-family:var(--font-num);font-variant-numeric:tabular-nums}
+
+/* Cabecera */
+header{padding-block:22px 14px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.logo{width:40px;height:40px;border-radius:10px;background:var(--accent);display:grid;place-items:center;flex:none}
+.logo svg{width:24px;height:24px}
+.brand h1{margin:0;font:700 28px/1 var(--font-display);letter-spacing:-.02em}
+.brand p{margin:3px 0 0;color:var(--muted);font-size:13px}
+.tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);font-size:13px;color:var(--muted);white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.pill.live .dot{background:var(--up);box-shadow:0 0 0 0 var(--up-soft);animation:pulse 2s infinite}
+.pill.live{color:var(--fg)}
+.pill.off .dot{background:var(--down)}
+.pill.off{color:var(--fg)}
+@keyframes pulse{0%{box-shadow:0 0 0 0 var(--up-soft)}70%{box-shadow:0 0 0 8px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.ctl{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+select,input[type=text],input[type=number]{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}
+select{cursor:pointer}
+.btn{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+
+/* Cinta */
+.tape{border-block:1px solid var(--line);background:var(--surface);overflow:hidden;white-space:nowrap}
+.tape-track{display:inline-flex;gap:0;animation:scroll 60s linear infinite}
+.tape:hover .tape-track{animation-play-state:paused}
+.tape-item{display:inline-flex;align-items:baseline;gap:10px;padding:9px 22px;border-right:1px solid var(--line);font-size:13px}
+.tape-item b{font-weight:600;color:var(--muted);letter-spacing:.04em}
+.tape-item .chg{font-size:12px}
+@keyframes scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+
+/* Paneles */
+main{padding-block:22px 40px;display:grid;gap:20px}
+.top{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:20px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px;min-width:0}
+.panel h2{margin:0;font:600 13px/1 var(--font-body);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+
+.feat-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.pair{font:700 22px/1.1 var(--font-display);letter-spacing:-.01em;margin-top:10px}
+.pair small{display:block;font:400 13px/1.4 var(--font-body);color:var(--muted);margin-top:4px;letter-spacing:0}
+.big{font-size:clamp(34px,6vw,52px);font-weight:600;line-height:1;margin-top:18px;letter-spacing:-.02em;border-radius:8px;display:inline-block}
+.chg{font-family:var(--font-num);font-variant-numeric:tabular-nums;font-weight:500}
+.chg.up{color:var(--up)} .chg.down{color:var(--down)} .chg.flat{color:var(--muted)}
+.chgpill{display:inline-block;margin-left:12px;padding:3px 10px;border-radius:999px;font-size:14px;vertical-align:middle}
+.chgpill.up{background:var(--up-soft)} .chgpill.down{background:var(--down-soft)} .chgpill.flat{background:var(--surface2)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:18px}
+.stat{border-top:1px solid var(--line);padding-top:10px}
+.stat span{display:block;font-size:12px;color:var(--muted)}
+.stat b{font:500 16px var(--font-num);font-variant-numeric:tabular-nums}
+.chart{position:relative;margin-top:14px}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart .empty{color:var(--muted);font-size:13px;padding:50px 0;text-align:center}
+.tip{position:absolute;pointer-events:none;background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12px;white-space:nowrap;transform:translate(-50%,-110%);display:none}
+.range{display:flex;gap:6px;margin-top:12px;font-size:12px;color:var(--muted)}
+
+/* Conversor */
+.conv{display:grid;gap:12px;margin-top:16px}
+.conv label{display:grid;gap:6px;font-size:12px;color:var(--muted)}
+.conv .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.conv input,.conv select{width:100%}
+.swap{justify-self:center}
+.result{margin-top:4px;padding:16px;border-radius:12px;background:var(--surface2);border:1px solid var(--line)}
+.result .lbl{font-size:12px;color:var(--muted)}
+.result .val{font:600 28px/1.2 var(--font-num);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;margin-top:4px}
+.result .rate{font-size:12px;color:var(--muted);margin-top:6px}
+
+/* Tabla de pares */
+.list-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:transparent;cursor:pointer;font-size:13px;color:var(--muted)}
+.chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+.search{min-width:0;flex:1 1 180px;max-width:280px}
+.rows{display:grid}
+.rowbtn{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:14px;width:100%;text-align:left;background:transparent;border:0;border-top:1px solid var(--line);padding:12px 8px;cursor:pointer;border-radius:0}
+.rowbtn:hover{background:var(--surface2)}
+.rowbtn[aria-current="true"]{background:var(--surface2);box-shadow:inset 3px 0 0 var(--accent)}
+.cur{display:flex;align-items:center;gap:12px;min-width:0}
+.code{flex:none;width:52px;text-align:center;padding:5px 0;border-radius:6px;background:var(--surface2);border:1px solid var(--line);font:600 13px var(--font-num);letter-spacing:.04em}
+.cname{min-width:0}
+.cname b{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cname span{display:block;font-size:12px;color:var(--muted)}
+.rate-cell{font:500 16px var(--font-num);font-variant-numeric:tabular-nums;text-align:right;padding:2px 6px;border-radius:6px}
+.chg-cell{min-width:86px;text-align:right;font-size:13px}
+.flash-up{animation:fu 1.4s ease-out}
+.flash-down{animation:fd 1.4s ease-out}
+@keyframes fu{0%{background:var(--up-soft)}100%{background:transparent}}
+@keyframes fd{0%{background:var(--down-soft)}100%{background:transparent}}
+.none{padding:26px 8px;color:var(--muted);text-align:center;border-top:1px solid var(--line)}
+
+footer{padding-block:6px 40px;color:var(--muted);font-size:12.5px;display:grid;gap:6px}
+.err{display:none;margin:0 0 4px;padding:10px 14px;border-radius:10px;background:var(--down-soft);border:1px solid var(--down);font-size:13.5px}
+.err.show{display:block}
+
+@media (max-width:860px){ .top{grid-template-columns:minmax(0,1fr)} }
+@media (max-width:520px){
+  .panel{padding:16px}
+  .chg-cell{min-width:70px}
+  .rowbtn{gap:8px}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .brand h1{font-size:24px}
+}
+@media (prefers-reduced-motion: reduce){
+  .tape-track{animation:none;overflow-x:auto}
+  .tape{overflow-x:auto}
+  .pill.live .dot,.flash-up,.flash-down{animation:none}
+}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <div class="bar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#1a1305" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-5 4 3 8-9"/><path d="M15 6h5v5"/></svg>
+      </div>
+      <div>
+        <h1>Inversión</h1>
+        <p>Cotizaciones de divisas en directo</p>
+      </div>
+    </div>
+    <div class="tools">
+      <span class="pill" id="status" role="status"><span class="dot"></span><span id="statusText">Conectando…</span></span>
+      <label class="ctl" for="base">Divisa base
+        <select id="base"></select>
+      </label>
+      <button class="btn primary" id="refresh" type="button">Actualizar</button>
+    </div>
+  </div>
+</header>
+
+<div class="tape" aria-label="Cinta de cotizaciones"><div class="tape-track" id="tape"></div></div>
+
+<main class="wrap">
+  <p class="err" id="err" role="alert"></p>
+
+  <section class="top">
+    <article class="panel" aria-labelledby="featTitle">
+      <div class="feat-head">
+        <div>
+          <h2 id="featTitle">Par destacado</h2>
+          <div class="pair" id="featPair"></div>
+        </div>
+        <div class="pill" id="updInfo">—</div>
+      </div>
+      <div><span class="big num" id="featRate">—</span><span class="chgpill chg flat" id="featChg"></span></div>
+      <div class="chart" id="chart"></div>
+      <div class="range" id="rangeLbl"></div>
+      <div class="stats">
+        <div class="stat"><span>Máximo 30 días</span><b id="stHi">—</b></div>
+        <div class="stat"><span>Mínimo 30 días</span><b id="stLo">—</b></div>
+        <div class="stat"><span>Media 30 días</span><b id="stAvg">—</b></div>
+      </div>
+    </article>
+
+    <aside class="panel" aria-labelledby="convTitle">
+      <h2 id="convTitle">Conversor</h2>
+      <div class="conv">
+        <label for="amount">Cantidad
+          <input id="amount" type="number" inputmode="decimal" value="1000" min="0" step="any">
+        </label>
+        <div class="row">
+          <label for="from">De<select id="from"></select></label>
+          <label for="to">A<select id="to"></select></label>
+        </div>
+        <button class="btn swap" id="swap" type="button">⇅ Intercambiar</button>
+        <div class="result" aria-live="polite">
+          <div class="lbl" id="resLbl">—</div>
+          <div class="val" id="resVal">—</div>
+          <div class="rate" id="resRate"></div>
+        </div>
+      </div>
+    </aside>
+  </section>
+
+  <section class="panel" aria-labelledby="listTitle">
+    <div class="list-head">
+      <div>
+        <h2 id="listTitle">Todas las divisas</h2>
+      </div>
+      <div class="chips" id="chips" role="group" aria-label="Filtrar por grupo"></div>
+      <input class="search" id="q" type="text" placeholder="Buscar divisa o código" aria-label="Buscar divisa">
+    </div>
+    <div class="rows" id="rows"></div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <span>Los datos proceden de fuentes públicas gratuitas (ExchangeRate-API, Currency-API y Banco Central Europeo). Estas fuentes publican nuevas cotizaciones cada cierto tiempo, normalmente una vez al día, y la página las consulta cada minuto.</span>
+  <span>Información orientativa. No constituye asesoramiento financiero ni una oferta de compra o venta.</span>
+</footer>
+
+<script>
+(function(){
+  "use strict";
+
+  var CUR = [
+    {c:"EUR",n:"Euro",g:"main"},{c:"USD",n:"Dólar estadounidense",g:"main"},{c:"GBP",n:"Libra esterlina",g:"main"},
+    {c:"JPY",n:"Yen japonés",g:"main"},{c:"CHF",n:"Franco suizo",g:"main"},{c:"CAD",n:"Dólar canadiense",g:"main"},
+    {c:"AUD",n:"Dólar australiano",g:"main"},{c:"CNY",n:"Yuan chino",g:"main"},
+    {c:"MXN",n:"Peso mexicano",g:"latam"},{c:"ARS",n:"Peso argentino",g:"latam"},{c:"BRL",n:"Real brasileño",g:"latam"},
+    {c:"COP",n:"Peso colombiano",g:"latam"},{c:"CLP",n:"Peso chileno",g:"latam"},{c:"PEN",n:"Sol peruano",g:"latam"},
+    {c:"UYU",n:"Peso uruguayo",g:"latam"},{c:"DOP",n:"Peso dominicano",g:"latam"},
+    {c:"SEK",n:"Corona sueca",g:"eu"},{c:"NOK",n:"Corona noruega",g:"eu"},{c:"DKK",n:"Corona danesa",g:"eu"},
+    {c:"PLN",n:"Esloti polaco",g:"eu"},{c:"CZK",n:"Corona checa",g:"eu"},{c:"HUF",n:"Forinto húngaro",g:"eu"},
+    {c:"RON",n:"Leu rumano",g:"eu"},{c:"TRY",n:"Lira turca",g:"eu"},
+    {c:"INR",n:"Rupia india",g:"asia"},{c:"KRW",n:"Won surcoreano",g:"asia"},{c:"HKD",n:"Dólar de Hong Kong",g:"asia"},
+    {c:"SGD",n:"Dólar de Singapur",g:"asia"},{c:"THB",n:"Baht tailandés",g:"asia"},{c:"NZD",n:"Dólar neozelandés",g:"asia"},
+    {c:"AED",n:"Dírham de los EAU",g:"asia"},{c:"SAR",n:"Rial saudí",g:"asia"},{c:"ZAR",n:"Rand sudafricano",g:"asia"}
+  ];
+  var GROUPS = [["all","Todas"],["main","Principales"],["latam","Latinoamérica"],["eu","Europa"],["asia","Asia y otras"]];
+  var TAPE = [["EUR","USD"],["EUR","GBP"],["EUR","CHF"],["EUR","JPY"],["GBP","USD"],["USD","JPY"],["USD","CAD"],["AUD","USD"],["EUR","MXN"],["USD","MXN"],["EUR","ARS"],["EUR","BRL"],["EUR","CNY"]];
+  var REFRESH_S = 60;
+
+  var S = {
+    base:"EUR", quote:"USD", rates:null, prevRates:null, srcTime:null, fetchedAt:null, source:"",
+    group:"all", query:"", hist:[], histKey:"", session:{}, shown:{}, countdown:REFRESH_S, loading:false
+  };
+  var $ = function(id){ return document.getElementById(id); };
+  var names = {}; CUR.forEach(function(x){ names[x.c] = x.n; });
+
+  /* ---------- Utilidades ---------- */
+  function fmt(v){
+    if(v==null || !isFinite(v)) return "—";
+    var a = Math.abs(v), d = a>=1000 ? 2 : a>=100 ? 3 : a>=1 ? 4 : a>=0.01 ? 5 : 6;
+    return v.toLocaleString("es-ES",{minimumFractionDigits:d,maximumFractionDigits:d});
+  }
+  function fmtPct(p){
+    if(p==null || !isFinite(p)) return "—";
+    var s = p>0 ? "+" : "";
+    return s + p.toLocaleString("es-ES",{minimumFractionDigits:2,maximumFractionDigits:2}) + " %";
+  }
+  function cls(p){ return p==null || Math.abs(p)<0.005 ? "flat" : p>0 ? "up" : "down"; }
+  function arrow(p){ return p==null || Math.abs(p)<0.005 ? "■" : p>0 ? "▲" : "▼"; }
+  function isoDaysAgo(n){ var d=new Date(Date.now()-n*864e5); return d.toISOString().slice(0,10); }
+  function esc(s){ return String(s).replace(/[&<>"']/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  function timeStr(d){ return d.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit",second:"2-digit"}); }
+
+  function fetchJSON(url, ms){
+    var ctrl = new AbortController();
+    var t = setTimeout(function(){ ctrl.abort(); }, ms||9000);
+    return fetch(url,{signal:ctrl.signal,cache:"no-store"}).then(function(r){
+      clearTimeout(t);
+      if(!r.ok) throw new Error("HTTP "+r.status);
+      return r.json();
+    }).catch(function(e){ clearTimeout(t); throw e; });
+  }
+
+  /* tipos de cambio a→b a partir de un mapa con base EUR */
+  function cross(map,a,b){
+    if(!map || map[a]==null || map[b]==null) return null;
+    return map[b]/map[a];
+  }
+  function upperMap(obj){
+    var m = {EUR:1};
+    Object.keys(obj||{}).forEach(function(k){ var v = obj[k]; if(typeof v==="number" && isFinite(v) && v>0) m[k.toUpperCase()] = v; });
+    return m;
+  }
+  function pick(map){
+    var out = {EUR:1};
+    CUR.forEach(function(x){ if(map && map[x.c]!=null) out[x.c] = map[x.c]; });
+    return out;
+  }
+
+  /* ---------- Carga de datos ---------- */
+  function loadRates(){
+    if(S.loading) return Promise.resolve();
+    S.loading = true;
+    setStatus("loading");
+    var fz = "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@";
+    var pr = [
+      fetchJSON("https://open.er-api.com/v6/latest/EUR").catch(function(){ return null; }),
+      fetchJSON(fz+"latest/v1/currencies/eur.json").catch(function(){ return null; }),
+      fetchJSON(fz+isoDaysAgo(1)+"/v1/currencies/eur.json").catch(function(){ return null; }),
+      fetchJSON(fz+isoDaysAgo(2)+"/v1/currencies/eur.json").catch(function(){ return null; })
+    ];
+    return Promise.all(pr).then(function(r){
+      var er = r[0], fl = r[1], d1 = r[2], d2 = r[3];
+      var rates = null, src = "", srcTime = null;
+
+      if(er && er.result==="success" && er.rates){
+        rates = pick(upperMap(er.rates)); src = "ExchangeRate-API";
+        srcTime = er.time_last_update_unix ? new Date(er.time_last_update_unix*1000) : null;
+      } else if(fl && fl.eur){
+        rates = pick(upperMap(fl.eur)); src = "Currency-API"; srcTime = fl.date ? new Date(fl.date+"T00:00:00Z") : null;
+      }
+      var prev = null;
+      if(fl && fl.eur){
+        var pf = (fl.date===isoDaysAgo(1)) ? d2 : d1;
+        if(pf && pf.eur && pf.date!==fl.date){
+          S.chgNow = pick(upperMap(fl.eur));
+          prev = pick(upperMap(pf.eur));
+        }
+      }
+      if(!rates){
+        return fetchJSON("https://api.frankfurter.dev/v1/latest?base=EUR").then(function(f){
+          var m = {EUR:1}; Object.keys(f.rates||{}).forEach(function(k){ m[k] = f.rates[k]; });
+          return {rates:pick(m), src:"Banco Central Europeo", srcTime:f.date?new Date(f.date+"T00:00:00Z"):null, prev:prev};
+        });
+      }
+      return {rates:rates, src:src, srcTime:srcTime, prev:prev};
+    }).then(function(res){
+      S.rates = res.rates; S.prevRates = res.prev; S.source = res.src; S.srcTime = res.srcTime; S.fetchedAt = new Date();
+      if(!res.prev) S.chgNow = null;
+      try{ localStorage.setItem("inversion.cache", JSON.stringify({rates:S.rates,prev:S.prevRates,chgNow:S.chgNow,src:S.source,t:S.fetchedAt.toISOString(),st:S.srcTime?S.srcTime.toISOString():null})); }catch(e){}
+      CUR.forEach(function(x){ pushSession(x.c); });
+      hideErr(); setStatus("live"); S.loading = false; S.countdown = REFRESH_S;
+      renderAll();
+    }).catch(function(){
+      S.loading = false; S.countdown = REFRESH_S;
+      var cached = null;
+      if(!S.rates){
+        try{ cached = JSON.parse(localStorage.getItem("inversion.cache")||"null"); }catch(e){}
+        if(cached && cached.rates){
+          S.rates = cached.rates; S.prevRates = cached.prev; S.chgNow = cached.chgNow; S.source = cached.src+" (datos guardados)";
+          S.fetchedAt = new Date(cached.t); S.srcTime = cached.st ? new Date(cached.st) : null;
+          renderAll();
+        }
+      }
+      setStatus("off");
+      showErr(S.rates ? "No se han podido actualizar las cotizaciones. Se muestran las últimas guardadas. Se reintentará automáticamente."
+                      : "No se han podido cargar las cotizaciones. Comprueba tu conexión a internet; se reintentará automáticamente.");
+    });
+  }
+
+  function pushSession(code){
+    var v = cross(S.rates, S.base, code);
+    if(v==null) return;
+    var k = S.base+">"+code;
+    var arr = S.session[k] || (S.session[k] = []);
+    arr.push({d:new Date(), v:v});
+    if(arr.length>120) arr.shift();
+  }
+
+  function loadHistory(){
+    var a = S.base, b = S.quote, key = a+">"+b;
+    S.histKey = key;
+    var end = isoDaysAgo(0), start = isoDaysAgo(31);
+    var ecb = {EUR:1,USD:1,GBP:1,JPY:1,CHF:1,CAD:1,AUD:1,CNY:1,MXN:1,BRL:1,SEK:1,NOK:1,DKK:1,PLN:1,CZK:1,HUF:1,RON:1,TRY:1,INR:1,KRW:1,HKD:1,SGD:1,THB:1,NZD:1,ZAR:1};
+    if(!ecb[a] || !ecb[b]){ S.hist = []; renderChart(); return; }
+    fetchJSON("https://api.frankfurter.dev/v1/"+start+".."+end+"?base="+a+"&symbols="+b, 12000).then(function(j){
+      if(S.histKey!==key) return;
+      var days = Object.keys(j.rates||{}).sort();
+      S.hist = days.map(function(d){ return {d:new Date(d+"T00:00:00Z"), v:j.rates[d][b]}; }).filter(function(p){ return typeof p.v==="number"; });
+      renderChart(); renderStats();
+    }).catch(function(){ if(S.histKey===key){ S.hist = []; renderChart(); renderStats(); } });
+  }
+
+  /* ---------- Estado visual ---------- */
+  function setStatus(s){
+    var el = $("status"), t = $("statusText");
+    el.className = "pill " + (s==="live" ? "live" : s==="off" ? "off" : "");
+    t.textContent = s==="live" ? "En vivo" : s==="off" ? "Sin conexión" : "Actualizando…";
+  }
+  function showErr(m){ var e=$("err"); e.textContent=m; e.className="err show"; }
+  function hideErr(){ var e=$("err"); e.className="err"; e.textContent=""; }
+
+  /* ---------- Render ---------- */
+  function dayChange(a,b){
+    if(!S.prevRates || !S.chgNow) return null;
+    var now = cross(S.chgNow,a,b), pv = cross(S.prevRates,a,b);
+    if(now==null || pv==null) return null;
+    return (now/pv-1)*100;
+  }
+
+  function renderTape(){
+    if(!S.rates) return;
+    var html = "";
+    TAPE.forEach(function(p){
+      var v = cross(S.rates,p[0],p[1]); if(v==null) return;
+      var c = dayChange(p[0],p[1]);
+      html += '<span class="tape-item"><b>'+p[0]+'/'+p[1]+'</b><span class="num">'+fmt(v)+'</span>'+
+              (c==null ? '' : '<span class="chg '+cls(c)+'">'+arrow(c)+' '+fmtPct(c)+'</span>')+'</span>';
+    });
+    $("tape").innerHTML = html + html;
+  }
+
+  function renderFeatured(){
+    var a=S.base,b=S.quote, v = S.rates ? cross(S.rates,a,b) : null;
+    $("featPair").innerHTML = esc(a)+'/'+esc(b)+'<small>'+esc(names[a]||a)+' frente a '+esc(names[b]||b)+'</small>';
+    var el = $("featRate"), old = S.shown["feat"];
+    el.textContent = fmt(v);
+    if(old!=null && v!=null && v!==old){
+      el.classList.remove("flash-up","flash-down"); void el.offsetWidth;
+      el.classList.add(v>old?"flash-up":"flash-down");
+    }
+    S.shown["feat"] = v;
+    var c = dayChange(a,b), pill = $("featChg");
+    pill.className = "chgpill chg "+cls(c);
+    pill.textContent = c==null ? "sin variación disponible" : arrow(c)+" "+fmtPct(c)+" en 24 h";
+    renderUpd();
+    renderChart(); renderStats();
+  }
+
+  function renderUpd(){
+    var el = $("updInfo");
+    if(!S.fetchedAt){ el.textContent = "—"; return; }
+    var s = "Fuente: "+S.source;
+    if(S.srcTime) s += " · publicada "+S.srcTime.toLocaleString("es-ES",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+    el.textContent = s;
+  }
+
+  function series(){
+    if(S.hist.length>=2) return {pts:S.hist, kind:"hist"};
+    var k = S.base+">"+S.quote, arr = S.session[k] || [];
+    return {pts:arr, kind:"session"};
+  }
+
+  function renderChart(){
+    var box = $("chart"), sr = series(), pts = sr.pts;
+    if(pts.length<2){
+      box.innerHTML = '<div class="empty">Cargando historial…</div>';
+      $("rangeLbl").textContent = "";
+      return;
+    }
+    var W=640,H=240,L=8,R=62,T=14,B=26, iw=W-L-R, ih=H-T-B;
+    var vals = pts.map(function(p){return p.v;});
+    var mn = Math.min.apply(null,vals), mx = Math.max.apply(null,vals);
+    if(mx===mn){ mx = mn*1.001; mn = mn*0.999; }
+    var pad = (mx-mn)*0.12; mn -= pad; mx += pad;
+    var X = function(i){ return L + iw*i/(pts.length-1); };
+    var Y = function(v){ return T + ih*(1-(v-mn)/(mx-mn)); };
+    var line = pts.map(function(p,i){ return (i?"L":"M")+X(i).toFixed(1)+" "+Y(p.v).toFixed(1); }).join(" ");
+    var area = line+" L"+X(pts.length-1).toFixed(1)+" "+(T+ih)+" L"+L+" "+(T+ih)+" Z";
+    var up = vals[vals.length-1] >= vals[0];
+    var col = up ? "var(--up)" : "var(--down)";
+    var g = "";
+    for(var i=0;i<4;i++){
+      var val = mn + (mx-mn)*i/3, y = Y(val);
+      g += '<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y.toFixed(1)+'" y2="'+y.toFixed(1)+'" stroke="var(--line)" stroke-dasharray="3 5"/>'+
+           '<text x="'+(W-R+8)+'" y="'+(y+4).toFixed(1)+'" fill="var(--muted)" font-size="11" font-family="JetBrains Mono, monospace">'+fmt(val).replace(/\s/g,"")+'</text>';
+    }
+    var first = pts[0].d, last = pts[pts.length-1].d;
+    var f = sr.kind==="hist"
+      ? function(d){ return d.toLocaleDateString("es-ES",{day:"2-digit",month:"short",timeZone:"UTC"}); }
+      : function(d){ return d.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"}); };
+    var lx = X(pts.length-1), ly = Y(vals[vals.length-1]);
+    box.innerHTML =
+      '<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Evolución de '+esc(S.base)+'/'+esc(S.quote)+'" id="svg">'+
+      '<defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+col+'" stop-opacity=".28"/><stop offset="1" stop-color="'+col+'" stop-opacity="0"/></linearGradient></defs>'+
+      g+'<path d="'+area+'" fill="url(#ag)" stroke="none"/>'+
+      '<path d="'+line+'" fill="none" stroke="'+col+'" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>'+
+      '<circle cx="'+lx.toFixed(1)+'" cy="'+ly.toFixed(1)+'" r="4.5" fill="'+col+'" stroke="var(--surface)" stroke-width="2"/>'+
+      '<text x="'+L+'" y="'+(H-6)+'" fill="var(--muted)" font-size="11">'+f(first)+'</text>'+
+      '<text x="'+(W-R)+'" y="'+(H-6)+'" fill="var(--muted)" font-size="11" text-anchor="end">'+f(last)+'</text>'+
+      '<line id="hx" x1="0" x2="0" y1="'+T+'" y2="'+(T+ih)+'" stroke="var(--muted)" stroke-dasharray="2 3" style="display:none"/>'+
+      '<circle id="hc" r="4" fill="var(--fg)" style="display:none"/>'+
+      '</svg><div class="tip" id="tip"></div>';
+    $("rangeLbl").textContent = sr.kind==="hist" ? "Últimos 30 días, cierres diarios del BCE" : "Lecturas de esta sesión (el historial de 30 días no está disponible para este par)";
+
+    var svg = $("svg"), tip = $("tip"), hx = $("hx"), hc = $("hc");
+    function move(ev){
+      var r = svg.getBoundingClientRect();
+      var px = (ev.clientX - r.left) / r.width * W;
+      var idx = Math.round((px-L)/iw*(pts.length-1));
+      idx = Math.max(0,Math.min(pts.length-1,idx));
+      var x = X(idx), y = Y(pts[idx].v);
+      hx.setAttribute("x1",x); hx.setAttribute("x2",x); hx.style.display="";
+      hc.setAttribute("cx",x); hc.setAttribute("cy",y); hc.style.display="";
+      tip.style.display = "block";
+      tip.style.left = (x/W*r.width)+"px"; tip.style.top = (y/H*r.height)+"px";
+      tip.textContent = f(pts[idx].d)+"  ·  "+fmt(pts[idx].v);
+    }
+    function leave(){ hx.style.display="none"; hc.style.display="none"; tip.style.display="none"; }
+    svg.addEventListener("pointermove",move); svg.addEventListener("pointerleave",leave);
+  }
+
+  function renderStats(){
+    var h = S.hist;
+    if(h.length<2){ $("stHi").textContent=$("stLo").textContent=$("stAvg").textContent="—"; return; }
+    var v = h.map(function(p){return p.v;});
+    var avg = v.reduce(function(a,b){return a+b;},0)/v.length;
+    $("stHi").textContent = fmt(Math.max.apply(null,v));
+    $("stLo").textContent = fmt(Math.min.apply(null,v));
+    $("stAvg").textContent = fmt(avg);
+  }
+
+  function renderRows(){
+    var box = $("rows");
+    if(!S.rates){ box.innerHTML = '<div class="none">Cargando cotizaciones…</div>'; return; }
+    var q = S.query.trim().toLowerCase();
+    var list = CUR.filter(function(x){
+      if(x.c===S.base || S.rates[x.c]==null) return false;
+      if(S.group!=="all" && x.g!==S.group) return false;
+      if(q && x.c.toLowerCase().indexOf(q)<0 && x.n.toLowerCase().indexOf(q)<0) return false;
+      return true;
+    });
+    if(!list.length){ box.innerHTML = '<div class="none">Ninguna divisa coincide con la búsqueda.</div>'; return; }
+    box.innerHTML = list.map(function(x){
+      var v = cross(S.rates,S.base,x.c), c = dayChange(S.base,x.c);
+      return '<button type="button" class="rowbtn" data-c="'+x.c+'" aria-current="'+(x.c===S.quote)+'">'+
+        '<span class="cur"><span class="code">'+x.c+'</span><span class="cname"><b>'+esc(x.n)+'</b><span>1 '+S.base+' = '+x.c+'</span></span></span>'+
+        '<span class="rate-cell" id="r-'+x.c+'">'+fmt(v)+'</span>'+
+        '<span class="chg-cell chg '+cls(c)+'">'+(c==null?'—':arrow(c)+' '+fmtPct(c))+'</span></button>';
+    }).join("");
+    list.forEach(function(x){
+      var v = cross(S.rates,S.base,x.c), k = S.base+">"+x.c, old = S.shown[k], el = $("r-"+x.c);
+      if(old!=null && v!==old && el){ el.classList.add(v>old?"flash-up":"flash-down"); }
+      S.shown[k] = v;
+    });
+  }
+
+  function renderConv(){
+    var amt = parseFloat($("amount").value), a = $("from").value, b = $("to").value;
+    var r = S.rates ? cross(S.rates,a,b) : null;
+    if(r==null || !isFinite(amt)){ $("resLbl").textContent="—"; $("resVal").textContent="—"; $("resRate").textContent=""; return; }
+    $("resLbl").textContent = amt.toLocaleString("es-ES",{maximumFractionDigits:4})+" "+a+" equivalen a";
+    $("resVal").textContent = (amt*r).toLocaleString("es-ES",{minimumFractionDigits:2,maximumFractionDigits:2})+" "+b;
+    $("resRate").textContent = "1 "+a+" = "+fmt(r)+" "+b+"  ·  1 "+b+" = "+fmt(1/r)+" "+a;
+  }
+
+  function renderAll(){ renderTape(); renderFeatured(); renderRows(); renderConv(); }
+
+  /* ---------- Interacción ---------- */
+  function fillSelect(sel, val){
+    sel.innerHTML = CUR.map(function(x){ return '<option value="'+x.c+'">'+x.c+' · '+esc(x.n)+'</option>'; }).join("");
+    sel.value = val;
+  }
+  function init(){
+    fillSelect($("base"),"EUR"); fillSelect($("from"),"EUR"); fillSelect($("to"),"USD");
+    $("chips").innerHTML = GROUPS.map(function(g,i){ return '<button type="button" class="chip" data-g="'+g[0]+'" aria-pressed="'+(i===0)+'">'+g[1]+'</button>'; }).join("");
+
+    $("base").addEventListener("change",function(e){
+      S.base = e.target.value;
+      if(S.quote===S.base) S.quote = S.base==="USD" ? "EUR" : "USD";
+      $("from").value = S.base; renderAll(); loadHistory();
+    });
+    $("rows").addEventListener("click",function(e){
+      var b = e.target.closest(".rowbtn"); if(!b) return;
+      S.quote = b.getAttribute("data-c"); $("to").value = S.quote;
+      renderFeatured(); renderRows(); renderConv(); loadHistory();
+      window.scrollTo({top:0,behavior:"smooth"});
+    });
+    $("chips").addEventListener("click",function(e){
+      var b = e.target.closest(".chip"); if(!b) return;
+      S.group = b.getAttribute("data-g");
+      Array.prototype.forEach.call($("chips").children,function(c){ c.setAttribute("aria-pressed", c===b); });
+      renderRows();
+    });
+    $("q").addEventListener("input",function(e){ S.query = e.target.value; renderRows(); });
+    ["amount","from","to"].forEach(function(id){ $(id).addEventListener("input",renderConv); $(id).addEventListener("change",renderConv); });
+    $("swap").addEventListener("click",function(){
+      var a=$("from").value; $("from").value=$("to").value; $("to").value=a; renderConv();
+    });
+    $("refresh").addEventListener("click",function(){ loadRates(); });
+
+    loadRates().then(loadHistory);
+    setInterval(function(){
+      S.countdown--;
+      if(S.countdown<=0){ loadRates(); }
+      var btn = $("refresh");
+      btn.textContent = S.loading ? "Actualizando…" : "Actualizar ("+Math.max(S.countdown,0)+" s)";
+    },1000);
+    document.addEventListener("visibilitychange",function(){ if(!document.hidden && S.countdown<REFRESH_S-20) loadRates(); });
+  }
+  init();
+})();
+</script>
+</body>
+</html>
